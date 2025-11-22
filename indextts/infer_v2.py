@@ -831,7 +831,7 @@ if __name__ == "__main__":
         cfg_path="checkpoints/config.yaml", 
         model_dir="checkpoints", 
         use_cuda_kernel=False,
-        use_torch_compile=True
+        use_torch_compile=False
     )
     tts.infer(spk_audio_prompt=prompt_wav, text=text, output_path="gen.wav", verbose=True)
     char_size = 5

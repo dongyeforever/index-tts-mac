@@ -5,6 +5,9 @@ import sys
 import threading
 import time
 
+# 设置HuggingFace缓存目录为本地路径，避免模型加载问题
+os.environ['HF_HUB_CACHE'] = './checkpoints/hf_cache'
+
 import warnings
 
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -58,6 +61,7 @@ tts = IndexTTS2(model_dir=cmd_args.model_dir,
                 use_fp16=cmd_args.fp16,
                 use_deepspeed=cmd_args.deepspeed,
                 use_cuda_kernel=cmd_args.cuda_kernel,
+                use_torch_compile=False,  # 对于Apple MPS设备必须设置为False
                 )
 # 支持的语言列表
 LANGUAGES = {
@@ -121,7 +125,17 @@ def gen_single(emo_control_method,prompt, text,
     # set gradio progress
     tts.gr_progress = progress
     do_sample, top_p, top_k, temperature, \
-        length_penalty, num_beams, repetition_penalty, max_mel_tokens = args
+        length_penalty, num_beams, repetition_penalty, max_mel_tokens, speech_speed = args
+    
+    # 将语音速度转换为length_penalty值：
+    # 速度=1.0时保持默认length_penalty
+    # 速度<1.0时增加length_penalty使语音更慢
+    # 速度>1.0时减小length_penalty使语音更快
+    if speech_speed != 1.0 and len(text) <= MAX_LENGTH_TO_USE_SPEED:
+        # 只对较短文本应用语速调整以获得更好效果
+        length_penalty = (2.0 - speech_speed) - 1.0
+        print(f"应用语速调整: 速度={speech_speed}, length_penalty={length_penalty}")
+    
     kwargs = {
         "do_sample": bool(do_sample),
         "top_p": float(top_p),
@@ -182,18 +196,24 @@ with gr.Blocks(title="IndexTTS Demo") as demo:
     ''')
 
     with gr.Tab(i18n("音频生成")):
+        # 创建第一行，包含音色参考音频、文本输入区域和生成结果区域，各占1/3宽度
         with gr.Row():
             os.makedirs("prompts",exist_ok=True)
-            prompt_audio = gr.Audio(label=i18n("音色参考音频"),key="prompt_audio",
-                                    sources=["upload","microphone"],type="filepath")
-            prompt_list = os.listdir("prompts")
-            default = ''
-            if prompt_list:
-                default = prompt_list[0]
-            with gr.Column():
+            # 左侧：音色参考音频 (宽度1/3)
+            with gr.Column(scale=1):
+                prompt_audio = gr.Audio(label=i18n("音色参考音频"),key="prompt_audio",
+                                        sources=["upload","microphone"],type="filepath")
+                prompt_list = os.listdir("prompts")
+                default = ''
+                if prompt_list:
+                    default = prompt_list[0]
+            # 中间：文本输入和生成按钮 (宽度1/3)
+            with gr.Column(scale=1):
                 input_text_single = gr.TextArea(label=i18n("文本"),key="input_text_single", placeholder=i18n("请输入目标文本"), info=f"{i18n('当前模型版本')}{tts.model_version or '1.0'}")
                 gen_button = gr.Button(i18n("生成语音"), key="gen_button",interactive=True)
-            output_audio = gr.Audio(label=i18n("生成结果"), visible=True,key="output_audio")
+            # 右侧：生成结果音频 (宽度1/3)
+            with gr.Column(scale=1):
+                output_audio = gr.Audio(label=i18n("生成结果"), visible=True,key="output_audio")
 
         experimental_checkbox = gr.Checkbox(label=i18n("显示实验功能"), value=False)
 
@@ -259,7 +279,9 @@ with gr.Blocks(title="IndexTTS Demo") as demo:
                         num_beams = gr.Slider(label="num_beams", value=3, minimum=1, maximum=10, step=1)
                     with gr.Row():
                         repetition_penalty = gr.Number(label="repetition_penalty", precision=None, value=10.0, minimum=0.1, maximum=20.0, step=0.1)
-                        length_penalty = gr.Number(label="length_penalty", precision=None, value=0.0, minimum=-2.0, maximum=2.0, step=0.1)
+                    with gr.Row():
+                        speech_speed = gr.Slider(label=i18n("语音速度"), value=1.0, minimum=0.5, maximum=2.0, step=0.1, info=i18n("控制语音朗读速度: <1.0为慢速, >1.0为快速"))
+                        length_penalty = gr.Number(label="length_penalty", precision=None, value=0.0, minimum=-2.0, maximum=2.0, step=0.1, visible=False)
                     max_mel_tokens = gr.Slider(label="max_mel_tokens", value=1500, minimum=50, maximum=tts.cfg.gpt.max_mel_tokens, step=10, info=i18n("生成Token最大数量，过小导致音频被截断"), key="max_mel_tokens")
                     # with gr.Row():
                     #     typical_sampling = gr.Checkbox(label="typical_sampling", value=False, info="不建议使用")
@@ -281,6 +303,7 @@ with gr.Blocks(title="IndexTTS Demo") as demo:
             advanced_params = [
                 do_sample, top_p, top_k, temperature,
                 length_penalty, num_beams, repetition_penalty, max_mel_tokens,
+                speech_speed,
                 # typical_sampling, typical_mass,
             ]
 
