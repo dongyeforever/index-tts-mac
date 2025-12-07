@@ -11,7 +11,7 @@
 
 ## 👉🏻 IndexTTS2 👈🏻
 
-<center><h3>IndexTTS2: A Breakthrough in Emotionally Expressive and Duration-Controlled Auto-Regressive Zero-Shot Text-to-Speech</h3></center>
+<center><h3>IndexTTS2: 情感表达与时长可控的自回归零样本语音合成</h3></center>
 
 [![IndexTTS2](assets/IndexTTS2_banner.png)](assets/IndexTTS2_banner.png)
 

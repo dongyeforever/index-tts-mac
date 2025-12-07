@@ -1,7 +1,7 @@
 [project]
 name = "indextts"
 version = "2.0.0"
-description = "IndexTTS2: A Breakthrough in Emotionally Expressive and Duration-Controlled Auto-Regressive Zero-Shot Text-to-Speech"
+description = "IndexTTS2: 情感表达与时长可控的自回归零样本语音合成"
 authors = [{ name = "Bilibili IndexTTS Team" }]
 license = "LicenseRef-Bilibili-IndexTTS"
 license-files = ["LICEN[CS]E*", "INDEX_MODEL_LICENSE*"]

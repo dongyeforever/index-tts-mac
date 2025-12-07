@@ -377,7 +377,7 @@ IndexTTS2:
 
 ```
 @article{zhou2025indextts2,
-  title={IndexTTS2: A Breakthrough in Emotionally Expressive and Duration-Controlled Auto-Regressive Zero-Shot Text-to-Speech},
+  title={IndexTTS2: 情感表达与时长可控的自回归零样本语音合成},
   author={Siyi Zhou, Yiquan Zhou, Yi He, Xun Zhou, Jinchao Wang, Wei Deng, Jingchen Shu},
   journal={arXiv preprint arXiv:2506.21619},
   year={2025}
