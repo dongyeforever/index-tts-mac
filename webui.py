@@ -130,12 +130,13 @@ def gen_single(emo_control_method,prompt, text,
     
     # 将语音速度转换为length_penalty值：
     # 速度=1.0时保持默认length_penalty
-    # 速度<1.0时增加length_penalty使语音更慢
-    # 速度>1.0时减小length_penalty使语音更快
+    # 速度<1.0时生成更长序列使语音更慢
+    # 速度>1.0时生成更短序列使语音更快
     if speech_speed != 1.0 and len(text) <= MAX_LENGTH_TO_USE_SPEED:
-        # length_penalty > 0.0 会增加长序列的概率（语速更慢）
-        # length_penalty < 0.0 会增加短序列的概率（语速更快）
-        length_penalty = 1.0 - speech_speed  # 调整计算公式逻辑
+        # 根据beam search算法：score = sum_logprobs / (generated_len**length_penalty)
+        # length_penalty > 0.0: 惩罚长序列（倾向短序列，语速更快）
+        # length_penalty < 0.0: 奖励长序列（倾向长序列，语速更慢）
+        length_penalty = speech_speed - 1.0  # 修正计算公式逻辑
         print(f"应用语速调整: 速度={speech_speed}, length_penalty={length_penalty}")
     
     kwargs = {
