@@ -61,6 +61,7 @@ tts = IndexTTS2(model_dir=cmd_args.model_dir,
                 use_fp16=cmd_args.fp16,
                 use_deepspeed=cmd_args.deepspeed,
                 use_cuda_kernel=cmd_args.cuda_kernel,
+                use_accel=True,  # 启用加速引擎
                 use_torch_compile=False,  # 对于Apple MPS设备必须设置为False
                 )
 # 支持的语言列表
@@ -77,7 +78,7 @@ EMO_CHOICES_OFFICIAL = EMO_CHOICES_ALL[:-1]  # skip experimental features
 os.makedirs("outputs/tasks",exist_ok=True)
 os.makedirs("prompts",exist_ok=True)
 
-MAX_LENGTH_TO_USE_SPEED = 70
+MAX_LENGTH_TO_USE_SPEED = 1000  # 增加可使用语速调整的文本长度限制
 example_cases = []
 with open("examples/cases.jsonl", "r", encoding="utf-8") as f:
     for line in f:
@@ -132,8 +133,9 @@ def gen_single(emo_control_method,prompt, text,
     # 速度<1.0时增加length_penalty使语音更慢
     # 速度>1.0时减小length_penalty使语音更快
     if speech_speed != 1.0 and len(text) <= MAX_LENGTH_TO_USE_SPEED:
-        # 只对较短文本应用语速调整以获得更好效果
-        length_penalty = (2.0 - speech_speed) - 1.0
+        # length_penalty > 0.0 会增加长序列的概率（语速更慢）
+        # length_penalty < 0.0 会增加短序列的概率（语速更快）
+        length_penalty = 1.0 - speech_speed  # 调整计算公式逻辑
         print(f"应用语速调整: 速度={speech_speed}, length_penalty={length_penalty}")
     
     kwargs = {
@@ -189,7 +191,7 @@ def create_experimental_warning_message():
 with gr.Blocks(title="IndexTTS Demo") as demo:
     mutex = threading.Lock()
     gr.HTML('''
-    <h2><center>IndexTTS2: A Breakthrough in Emotionally Expressive and Duration-Controlled Auto-Regressive Zero-Shot Text-to-Speech</h2>
+    <h2><center>IndexTTS2: 情感表达与时长可控的自回归零样本语音合成</h2>
 <p align="center">
 <a href='https://arxiv.org/abs/2506.21619'><img src='https://img.shields.io/badge/ArXiv-2506.21619-red'></a>
 </p>
@@ -272,11 +274,11 @@ with gr.Blocks(title="IndexTTS Demo") as demo:
                     gr.Markdown(f"**{i18n('GPT2 采样设置')}** _{i18n('参数会影响音频多样性和生成速度详见')} [Generation strategies](https://huggingface.co/docs/transformers/main/en/generation_strategies)._")
                     with gr.Row():
                         do_sample = gr.Checkbox(label="do_sample", value=True, info=i18n("是否进行采样"))
-                        temperature = gr.Slider(label="temperature", minimum=0.1, maximum=2.0, value=0.8, step=0.1)
+                        temperature = gr.Slider(label="temperature", minimum=0.1, maximum=2.0, value=1.0, step=0.1, info=i18n("提高温度可略微提高生成速度"))
                     with gr.Row():
-                        top_p = gr.Slider(label="top_p", minimum=0.0, maximum=1.0, value=0.8, step=0.01)
-                        top_k = gr.Slider(label="top_k", minimum=0, maximum=100, value=30, step=1)
-                        num_beams = gr.Slider(label="num_beams", value=3, minimum=1, maximum=10, step=1)
+                        top_p = gr.Slider(label="top_p", minimum=0.0, maximum=1.0, value=0.9, step=0.01, info=i18n("提高top_p可略微提高生成速度"))
+                        top_k = gr.Slider(label="top_k", minimum=0, maximum=100, value=50, step=1, info=i18n("提高top_k可略微提高生成速度"))
+                        num_beams = gr.Slider(label="num_beams", value=1, minimum=1, maximum=10, step=1, info=i18n("减少beam数量可显著提高生成速度"))
                     with gr.Row():
                         repetition_penalty = gr.Number(label="repetition_penalty", precision=None, value=10.0, minimum=0.1, maximum=20.0, step=0.1)
                     with gr.Row():
